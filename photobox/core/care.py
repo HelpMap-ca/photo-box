@@ -1,5 +1,5 @@
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """Looking after the Box: health, readiness, the fixity check, take-out,
 rebuilding the index from the folders, and recovery after a crash."""
 
@@ -105,8 +105,7 @@ class CareMixin:
             notices.append("The disk has less free space than this Box has promised.")
         if replace_by and replace_by <= now()[:10]:
             notices.append("The disk is 5 years old. Plan to replace it.")
-        if self.config.get("bind") not in ("127.0.0.1", "localhost", "::1"):
-            notices.append("This Box answers on the home network. In this version, passphrases travel there without encryption.")
+        home = getattr(self, "home", None)
         return {
             "box": {"name": self.config["name"], "id": self.key.box_id, "host_kind": self.config.get("host_kind", "family")},
             "copies": 1,
@@ -130,6 +129,7 @@ class CareMixin:
             "disk": {"installed_on": installed, "replace_by": replace_by},
             "accounts": int(self.db.value("SELECT COUNT(*) FROM accounts", (), 0)),
             "running_check": self._fixity_running,
+            "home": home,
             "notices": notices,
         }
 

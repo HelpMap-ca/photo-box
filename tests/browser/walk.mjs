@@ -1,5 +1,5 @@
 // Photo Box
-// Licence: not chosen yet. See docs/DECISIONS.md.
+// Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 //
 // A walk through the real screens in a phone-sized browser, with screenshots of
 // every screen at phone and desktop width. Uses Edge or Chrome through the
@@ -288,6 +288,14 @@ try {
   await signOut();
   await load(`${BASE}/#/signin`, 'Sign in');
   await both('00-signin');
+  if (args.setup) {
+    await load(args.setup, 'Set up this device');
+    check(await js(`document.querySelector('.code-big').textContent.trim().split(' ').length === 4`), 'the phone setup page shows the 4-group code');
+    // The page itself may not fetch anything (its policy allows no connections), so check from here.
+    const crt = await fetch(new URL('home-signer.crt', args.setup));
+    check(crt.ok && crt.headers.get('content-type') === 'application/x-x509-ca-cert' && (await js(`!!document.querySelector('a[href="/home-signer.crt"]')`)), 'the phone setup page offers the certificate');
+    await both('16-phone-setup');
+  }
 } catch (e) {
   console.log(`FAIL ${e.message}`);
   failures++;

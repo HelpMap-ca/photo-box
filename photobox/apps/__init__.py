@@ -1,5 +1,5 @@
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """Applications that sit on the Box core. Photos is the first."""
 
 

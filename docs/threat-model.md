@@ -1,6 +1,6 @@
 # Threat model
 
-Who could harm whom in a Photo Box, and what stops them. Written for version 0.1.0 (open accounts, one Box, home network only), with the changes sealed accounts and keepers bring.
+Who could harm whom in a Photo Box, and what stops them. Written for version 0.2.0 (open accounts, one Box, home network only, encrypted on the home network), with the changes sealed accounts and keepers bring.
 
 ## What is worth protecting
 
@@ -67,8 +67,10 @@ Who could harm whom in a Photo Box, and what stops them. Written for version 0.1
 
 | Threat | What stops it now | Gap |
 | --- | --- | --- |
-| Someone on the internet | The Box listens on `127.0.0.1` only, unless the host chooses the home network address. No port is opened to the internet | Phase 5 needs a security review before any outside access |
-| Someone on the home network reads passphrases or photos in transit | **Nothing.** Plain HTTP. The set-up screen and health page say so | HTTPS at home (`https-at-home.md`), before phase 2 |
+| Someone on the internet | The Box listens on `127.0.0.1` only, unless the host starts it with `--home`, and then only on a home network address (public addresses are refused). No port is opened to the internet | Phase 5 needs a security review before any outside access |
+| Someone on the home network reads passphrases or photos in transit | On the home network the Box answers only over HTTPS (TLS 1.2 or newer) with a certificate from its own home signer. Plain HTTP is used only on the Box's own computer (`localhost`), where nothing leaves the machine. Tested | A device that skips the certificate install and clicks through the browser's warning is not protected; the setup page tells people not to |
+| Someone on the home network swaps the certificate while a phone is being set up | The phone compares a 4-group code (from the certificate's SHA-256 fingerprint) with the host's screen | A person who skips the comparison is not protected |
+| The home signer's key is stolen | Name constraints: it can only vouch for home network addresses and `localhost`, never a public website. Tested with `bank.example.com` and a public address | A thief could still pretend to be the Box on the same home network. The key is stored unencrypted in `keys/` so the Box can renew its certificate unattended |
 | Guessing passphrases | scrypt, at least 10 characters, 5 tries per 15 minutes per address and per name | The limit resets when the Box restarts |
 | A web page elsewhere makes the browser act (CSRF) | Every change needs a custom header and a per-session token; SameSite=Strict cookies; other origins refused. Tested | None known |
 | A web page elsewhere reaches the Box by a look-alike name (DNS rebinding) | Only IP addresses and allowed names are answered (421 otherwise). Tested | None known |
@@ -76,7 +78,7 @@ Who could harm whom in a Photo Box, and what stops them. Written for version 0.1
 | A crafted file name escapes the archive | Names are cleaned and every path is checked to sit inside the account's `data/` folder. Tested with `..\..\people\evil.jpg` | None known |
 | A crafted image attacks the image reader | Pillow's size limit; any failure only means no viewing copy | Pillow and ffmpeg are large programs with their own bugs; keep them updated |
 | Setting up someone else's Box | Set-up works only from the machine itself and only once | None known |
-| A stolen session cookie | HttpOnly, SameSite=Strict, 14 days | Over plain HTTP on a home network it can be read in transit |
+| A stolen session cookie | HttpOnly, SameSite=Strict, 14 days; `Secure` on the home network side, so it never travels unencrypted there | None known |
 
 ### The disk or the key falls into the wrong hands
 

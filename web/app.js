@@ -1,4 +1,4 @@
-// Photo Box. Licence: not chosen yet. See docs/DECISIONS.md.
+// Photo Box. Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 // Plain JavaScript, no build step, nothing loaded from outside the Box.
 'use strict';
 (function () {
@@ -248,6 +248,7 @@
     S.csrf = s.csrf || null;
     S.guarding = s.guarding || [];
     S.isCohost = !!s.is_cohost;
+    S.home = s.home || null;
     S.people = null;
   }
 
@@ -347,7 +348,7 @@
         field('Your own space, in GB', f.own, 'Counts toward what the Box promises.')),
       el('fieldset', { class: 'stack', style: { border: '0', padding: '0', margin: '0' } }, el('legend', { class: 'field', style: { fontWeight: '600', marginBottom: '6px' }, text: 'Who is hosting?' }), kindInputs),
       field('The date the storage disk was bought (if you know it)', f.disk, 'The Box reminds you when the disk is 5 years old.'),
-      el('div', { class: 'note warn' }, 'Only this computer can reach the Box until you start it on the home network. On a home network, passphrases travel without encryption in this version.'),
+      el('div', { class: 'note' }, 'Only this computer can reach the Box at first. When you start it with --home, phones and other computers on your home network reach it too, encrypted, after a one-time setup on each device.'),
       err, el('div', { class: 'row' }, btn));
     return frame(null, el('div', { class: 'centre' },
       el('div', { class: 'card welcome' },
@@ -381,7 +382,8 @@
     } } }, field('Your name', name), field('Passphrase', pass), err, el('div', { class: 'row' }, btn));
     return frame(null, el('div', { class: 'centre' }, el('div', { class: 'card' },
       el('h1', { text: 'Sign in' }), el('p', { class: 'soft', text: S.box ? `to ${S.box.name}` : '' }), form,
-      el('p', { class: 'soft small', style: { marginTop: '16px' }, text: 'New here? Ask the host for an invitation link. If you forgot your passphrase, ask the host to help.' }))));
+      el('p', { class: 'soft small', style: { marginTop: '16px' }, text: 'New here? Ask the host for an invitation link. If you forgot your passphrase, ask the host to help.' }),
+      el('p', { class: 'soft small' }, el('a', { href: '/pb/1/source', text: 'Source code of this Box' }), ' (free software, GNU AGPL 3.0)'))));
   }
 
   async function screenJoin(token) {
@@ -1115,6 +1117,7 @@
       ['Space', el('span', {}, `${size(st.used)} stored. ${size(st.promised)} promised of ${size(st.box_bytes)} given to the Box.`, el('br'), el('span', { class: 'soft small', text: `${size(st.disk_free)} free on the disk.` }))],
       ['Co-host', b.cohost.named ? el('b', { text: b.cohost.name }) : el('b', { text: 'None named. There is no successor for this Box.' })],
       ['Disk', b.disk.installed_on ? `Bought ${dateText(b.disk.installed_on)}. Plan to replace it by ${dateText(b.disk.replace_by)}.` : 'The date the disk was bought is not known.'],
+      ['Home network', b.home ? el('span', {}, `Encrypted at ${b.home.url}. Set up a new phone at ${b.home.setup_url}, code `, el('b', { text: b.home.code }), '.') : "Only the host's computer can reach this Box now."],
     ];
     const r = h.readiness;
     return frame('box',
@@ -1132,7 +1135,8 @@
           el('p', { class: 'small soft', text: 'The host can open any file on the computer\'s disk with other tools, outside Photo Box. Sealed accounts, which close that gap, arrive in the next version.' }))),
       el('section', { class: 'card' }, el('h2', { text: 'About this Box' }),
         el('p', { class: 'small' }, 'Box id: ', el('code', { text: desc.box })),
-        el('p', { class: 'small soft', text: `${desc.software}. Protocol ${desc.protocol}. Kind of host: ${b.box.host_kind}.` })));
+        el('p', { class: 'small soft', text: `${desc.software}. Protocol ${desc.protocol}. Kind of host: ${b.box.host_kind}.` }),
+        el('p', { class: 'small' }, 'Photo Box is free software under the GNU Affero General Public License, version 3 or later. ', el('a', { href: '/pb/1/source', text: 'Download the source code this Box runs' }), '.')));
   }
 
   // ----- host console ------------------------------------------------------------------
@@ -1216,7 +1220,7 @@
     const checkBtn = el('button', { class: 'btn primary', type: 'button', on: { click: () => runCheck(checkBtn) } }, 'Run a check now');
     const checks = el('section', { class: 'card', id: 'checks' }, el('h2', { text: 'Checks' }),
       el('p', { class: 'small soft', text: 'A check reads every stored file and compares it with the fingerprint taken when it arrived. It also checks the signed record.' }),
-      last ? el('div', { class: 'note ' + (last.ok ? 'ok' : 'bad') }, el('b', { text: last.ok ? `Every file matched: ${last.files} files, ${size(last.bytes)}.` : `${last.problem_count} problem(s) found.` }), ` ${whenUtc(last.at)}.`) : el('p', { text: 'No check has run yet.' }),
+      last ? el('div', { class: 'note ' + (last.ok ? 'ok' : 'bad') }, el('b', { text: last.ok ? `Every file matched: ${last.files} files, ${size(last.bytes)}.` : `${last.problem_count} problem(s) found.` }), ` Checked ${whenUtc(last.at)}`) : el('p', { text: 'No check has run yet.' }),
       last && !last.ok ? el('div', { class: 'scroll' }, el('table', {}, el('thead', {}, el('tr', {}, el('th', { text: 'Problem' }), el('th', { text: 'Whose' }), el('th', { text: 'File' }))),
         el('tbody', {}, last.problems.slice(0, 50).map((p) => el('tr', {}, el('td', { text: plainProblem(p.kind) }), el('td', { text: p.name || '' }), el('td', {}, el('code', { text: p.path || '' }), p.detail ? el('div', { class: 'small soft', text: p.detail }) : null)))))) : null,
       last && !last.ok ? el('p', { class: 'small', text: 'A changed or missing original cannot be repaired from this Box alone. Ask the holder for their latest take-out. Keepers, which hold copies on other computers, arrive in a later version.' }) : null,
@@ -1232,10 +1236,23 @@
       } } }, 'Check the record')), verifyArea,
       el('details', {}, el('summary', { text: 'The latest 40 records' }), recordList(log.statements)));
 
+    const home = h.health.home;
+    const homeCard = el('section', { class: 'card', id: 'phones' }, el('h2', { text: 'Phones and other computers' }),
+      home
+        ? el('div', { class: 'stack' },
+          el('p', {}, 'The Box answers on the home network at ', el('b', { text: home.url }), ', encrypted.'),
+          el('p', {}, 'Each phone or computer is set up once at ', el('b', { text: home.setup_url }), ". It downloads the Box's certificate there and compares this code:"),
+          el('p', { class: 'code-mid', text: home.code }),
+          el('p', { class: 'soft small', text: `The certificate is renewed on its own. This one lasts until ${dateText(home.certificate_expires)}.` }))
+        : el('div', { class: 'stack' },
+          el('p', { text: 'Only this computer can reach the Box now. To let phones in on your home network, stop the Box (Ctrl+C in its window) and start it again with --home:' }),
+          el('pre', { class: 'linkbox', text: 'python photobox.py serve --home --root <your Box folder>' }),
+          el('p', { class: 'soft small', text: 'The Box then answers on the home network over HTTPS with its own certificate, and shows a page where each phone sets itself up once. Windows may ask whether Python may use private networks: allow private networks only.' })));
+
     return frame('host',
       el('div', { class: 'head' }, el('div', { class: 'grow' }, el('h1', { text: 'Host' }), el('div', { class: 'meta', text: `${S.box.name} · ${acc.accounts.length} ${acc.accounts.length === 1 ? 'account' : 'accounts'}` }))),
       el('section', { class: 'card next' }, el('h2', { text: 'Next step' }), el('p', { text: next[0] }), next[1] ? el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', on: { click: next[2] } }, next[1])) : null),
-      people, el('div', { class: 'cols' }, inviteCard, el('div', {}, invites, coCard)), el('div', { class: 'cols' }, storage, checks), record);
+      people, el('div', { class: 'cols' }, inviteCard, el('div', {}, invites, coCard)), el('div', { class: 'cols' }, homeCard, storage), checks, record);
   }
 
   function plainProblem(kind) {
@@ -1325,7 +1342,7 @@
           name: name.value, kind: child.checked ? 'child' : 'adult', allotment_bytes: Math.round(parseFloat(space.value) * 1e9),
           host_may_view: view.checked, guardian: child.checked ? guardian.value : null, handover_on: child.checked ? hand.value || null : null,
         });
-        const link = location.origin + r.link;
+        const link = (S.home ? S.home.url : location.origin) + r.link;
         const code = el('span', { style: { flex: '1' }, text: link });
         out.replaceChildren(el('div', { class: 'note ok' },
           el('p', {}, el('b', { text: `Invitation made for ${name.value}.` }), ` Send this link yourself, by text or email. It works once and lasts until ${dayUtc(r.expires)}.`),
@@ -1339,7 +1356,9 @@
               toast('Link selected. Copy it with Ctrl+C.');
             }
           } } }, 'Copy')),
-          el('p', { class: 'small soft', style: { marginTop: '8px' }, text: 'The link only works where this Box can be reached. In this version that is this computer, or the home network if you started the Box there.' })));
+          S.home
+            ? el('p', { class: 'small', style: { marginTop: '8px' } }, 'If their phone has not been set up for this Box yet, send this first: ', el('b', { text: S.home.setup_url }), '. It takes them about 2 minutes, once.')
+            : el('p', { class: 'small soft', style: { marginTop: '8px' }, text: 'This link only works on this computer, because the Box is not on the home network yet. See Phones and other computers.' })));
         name.value = '';
       } catch (e) { showError(err, e); }
     } } },

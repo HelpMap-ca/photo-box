@@ -1,6 +1,6 @@
 # Photo Box protocol, version 1
 
-Status: parts 1 to 6 are built and tested in Photo Box 0.1.0. Parts 7 to 9 are specified here so the shapes are right from the start; they are not built.
+Status: parts 1 to 6 are built and tested in Photo Box 0.2.0. Parts 7 to 9 are specified here so the shapes are right from the start; they are not built.
 
 This document is for anyone building or checking a Photo Box, including a different program that wants to work with one. It describes what is stored, what is signed, and the calls a Box answers.
 
@@ -161,7 +161,7 @@ A host whose terms allow it, or a child's guardian, can open a view of an archiv
 `GET /.well-known/photobox.json`, open to anyone who can reach the Box:
 
 ```json
-{"protocol":1,"software":"Photo Box 0.1.0","box":"box-...","public_key":"<base64>","name":"The Martin family photos",
+{"protocol":1,"software":"Photo Box 0.2.0","box":"box-...","public_key":"<base64>","name":"The Martin family photos",
  "applications":[{"id":"photos","name":"Photos","version":"0.1.0","stores":"...","host_pathway":"...","sealed_meaning":"..."}],
  "supports":{"modes":["open"],"uploads":"pieces","takeout":"bagit","keepers":false,"map":false}}
 ```
@@ -173,6 +173,20 @@ A host whose terms allow it, or a child's guardian, can open a view of an archiv
 - A request with an `Origin` header from another site is refused.
 - The `Host` header must be an IP address or a name the host allowed (`localhost` by default). Anything else gets 421.
 - The session is a cookie `pb_session`: HttpOnly, SameSite=Strict, 14 days.
+
+### The home network side
+
+A Box started with `--home` answers in 3 places (see `https-at-home.md`):
+
+- `http://localhost:<port>`: the host's own computer. Plain.
+- `https://<home address>:<port>`: everyone else on the home network. TLS 1.2 or newer, with a certificate from the Box's own home signer. Cookies carry `Secure`. `POST /pb/1/setup` is refused here (403).
+- `http://<home address>:<setup port>`: the phone setup page. It answers only `GET /`, `GET /home-signer.crt` (DER, `application/x-x509-ca-cert`), `GET /home-signer.pem`, and the page's stylesheet and icon. Everything else is 404.
+
+`GET /pb/1/session` tells a signed-in person `secure` (whether this connection is encrypted) and `home`: `{url, setup_url, code, fingerprint, certificate_expires}`, or null when the Box is on this computer only. The health call carries the same `home`.
+
+### Source code
+
+`GET /pb/1/source`, open to anyone who can reach the Box, downloads a zip of the exact program the Box runs (GNU AGPL section 13). It holds the program, the tests, the documents and the licence, never a Box's data or keys.
 
 ### Session group
 

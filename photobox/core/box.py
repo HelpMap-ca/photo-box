@@ -1,5 +1,5 @@
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """The Box: one install of Photo Box on one machine, with its storage.
 
 Folder layout (the root):
@@ -57,6 +57,7 @@ class Box(PeopleMixin, TermsMixin, ArchiveMixin, CareMixin):
         for name in FOLDERS:
             (self.root / name).mkdir(exist_ok=True)
         self.apps = list(apps)
+        self.home = None  # set by the server when the Box answers on the home network
         self._init_people_state()
         self._init_archive_state()
         self._init_care_state()

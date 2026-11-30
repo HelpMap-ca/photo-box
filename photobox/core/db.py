@@ -1,5 +1,5 @@
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """The index. Everything in it can be rebuilt from the Box's folders, except
 open sessions, which simply end (people sign in again)."""
 

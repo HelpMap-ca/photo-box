@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """Check a Photo Box take-out. Needs only Python 3.
 
     python verify.py [bag folder]        (the default is ./bag next to this file)

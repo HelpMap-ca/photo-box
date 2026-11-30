@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """Start a fresh Box and walk the real screens in a phone-sized browser.
 
     python tests/run_browser_walk.py [--out docs/screens]
@@ -32,10 +32,11 @@ def main() -> int:
         return 0
     samples = ensure_samples()
     tmp = temp_root("pb-walk-")
-    run = Running(tmp / "box")
+    run = Running(tmp / "box", home=True)
     try:
         done = subprocess.run(
-            [node, str(ROOT / "tests" / "browser" / "walk.mjs"), "--base", f"http://127.0.0.1:{run.port}", "--samples", str(samples), "--out", args.out],
+            [node, str(ROOT / "tests" / "browser" / "walk.mjs"), "--base", f"http://127.0.0.1:{run.port}", "--setup", f"http://127.0.0.1:{run.setup_port}/",
+             "--samples", str(samples), "--out", args.out],
             timeout=600,
         )
         return done.returncode

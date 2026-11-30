@@ -1,6 +1,6 @@
 # Cryptography in Photo Box
 
-Written for an outside reviewer. It lists every method, key and parameter in version 0.1.0, what each protects, and what is planned. Nothing here is invented: every method is a published standard from the Python `cryptography` package (version 50) or the Python and Node standard libraries.
+Written for an outside reviewer. It lists every method, key and parameter in version 0.2.0, what each protects, and what is planned. Nothing here is invented: every method is a published standard from the Python `cryptography` package (version 50) or the Python and Node standard libraries.
 
 ## In use now
 
@@ -37,10 +37,21 @@ Matches map.ca's Downloadable manifests (ADR 0073, `src/lib/downloadables/manife
 
 The Python script checks signatures only when the `cryptography` package happens to be installed, because the Python standard library has no Ed25519. It says so plainly. Node checks signatures with nothing installed.
 
-## Not encrypted in version 0.1.0
+### HTTPS at home (option A)
+
+| Part | Method | Parameters |
+| --- | --- | --- |
+| Home signer | X.509 certificate authority, EC P-256 key, ECDSA with SHA-256 | 10 years; BasicConstraints CA with path length 0 (critical); KeyUsage certificate and CRL signing (critical); NameConstraints (critical) permitting only 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 100.64.0.0/10, 169.254.0.0/16, 127.0.0.0/8, fc00::/7, fe80::/10, ::1/128 and the DNS name `localhost` |
+| Box certificate | EC P-256 key, ECDSA with SHA-256 | 397 days; renewed at start when 30 days are left or the home address changes; SAN of the home address, 127.0.0.1 and `localhost`; ExtendedKeyUsage server authentication; KeyUsage digital signature |
+| Connection | Python's `ssl` module | TLS 1.2 minimum, the module's default cipher choices; each handshake in its own thread with a 30 second limit |
+| The code a person compares | SHA-256 of the signer certificate (DER), first 16 hex characters in 4 groups | The full 64 characters are shown on the setup page |
+
+Both keys are stored unencrypted in `keys/` (`home-signer.key`, `home-server.key`), like the Box key, so the Box can restart and renew without a person. The name constraints limit what a stolen signer key can do; a test proves a certificate for `bank.example.com` or a public address made with that key is rejected by a standard verifier (`cryptography.x509.verification`). Whether every phone's browser enforces name constraints on a certificate authority a person installed has not been checked device by device; recent Chrome, Android and Apple systems are documented to.
+
+## Not encrypted in version 0.2.0
 
 - Originals, viewing copies, captions and albums are stored as plain files. A host, or anyone with the disk, can open them outside Photo Box. The screens say so.
-- Nothing is encrypted in transit. The Box answers plain HTTP. On `localhost` that stays inside the machine. On a home network, passphrases and photos cross the network unprotected. The set-up screen and the health page say so. See `https-at-home.md`.
+- On the Box's own computer the Box answers plain HTTP at `localhost`; that never leaves the machine. On the home network it answers only HTTPS (above). The phone setup page and the certificate download are plain by necessity, which is why a person compares the code.
 - The statement log and the index are plain. The log holds no names of people or photos by design.
 
 ## Planned for sealed accounts (phase 2)

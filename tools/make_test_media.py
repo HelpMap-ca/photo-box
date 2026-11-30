@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """Make sample photos and a short video for tests and screenshots.
 
     python tools/make_test_media.py OUT_FOLDER [--count 12] [--big N]

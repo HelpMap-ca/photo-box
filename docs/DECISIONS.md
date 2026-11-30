@@ -4,12 +4,17 @@ Every choice made in this build that the owner has not ruled on, and every quest
 
 ## Waiting for the owner
 
-### Blocking the next phase
+### Still open
 
-1. **HTTPS at home** (blocks phase 2, sealed accounts). Three ways are laid out in `https-at-home.md`: the Box makes its own certificates, a small naming service, or a tunnel. Not chosen.
-2. **Licence.** Not chosen. Every source file says so in its header. The code holds no secrets and no personal paths, so it can be published as it is once a licence is chosen. Recommendation: publish it; people will not trust a family archive to software nobody can inspect.
-3. **The name.** Photobox is an existing photo printing company in the UK and Europe. A trademark check is needed before the public download (phase 5). With the gateway in view, the product will also hold more than photos.
-4. **The Downloadable signing key** (map.ca ADR 0073) is still a placeholder. The public release (phase 5) needs it.
+1. **Where to publish the code.** The owner said yes to publishing. Which GitHub account or organization, and under what repository name, is not decided. Nothing is pushed until it is.
+2. **The Downloadable signing key** (map.ca ADR 0073) is still a placeholder. The public release (phase 5) needs it.
+
+### Decided by the owner, second round (2026-11-30)
+
+- **HTTPS at home: option A**, "proceed with your recommendations". The Box makes its own certificates, limited by name constraints to home network addresses and `localhost`. Built in 0.2.0; see `https-at-home.md`. Options B (naming service) and C (tunnel) stay possible later as conveniences, not as requirements. The steps on a real phone have not been walked yet.
+- **Licence: published as free software, AGPL-3.0-or-later.** This follows the owner's standing ruling for his projects: one copyleft, share-alike licence across everything, free to use and build from. Every Box serves its own source at `/pb/1/source` (AGPL section 13).
+- **The name: a descriptive phrase is fine.** "Photo Box" is used as a plain description of what it is, written as 2 words, never as a brand or trademark. No trademark check is planned.
+- **The choices listed below** were accepted as recommended.
 
 ### Choices made in this build, open to change
 
@@ -27,7 +32,9 @@ Every choice made in this build that the owner has not ruled on, and every quest
 16. **Weekly checks** by default. The host can choose 1 to 90 days.
 17. **Sign-in limit.** 5 wrong tries in 15 minutes per address and per name, then a wait. The count resets if the Box restarts.
 18. **The Box key is stored unencrypted**, protected by the operating system account. Options: encrypt it under a host passphrase (the Box then cannot restart on its own after a power cut), or use Windows' own protection (DPAPI). Key rotation is not built.
-19. **Port 8791** by default, on `127.0.0.1`. The host starts it with `--bind <home address>` to let phones on the home network in.
+19. **Ports.** 8791 for the Box: plain on `127.0.0.1` for the host's own computer, and HTTPS on the home network address when started with `--home`. 8790 for the plain phone setup page (only with `--home`). Set-up of a new Box is refused on the home network side; it happens at http://localhost on the Box's own machine.
+23. **The home signer's key is stored unencrypted** in `keys/`, like the Box key, so the Box can renew its certificate unattended. Name constraints limit what a stolen copy could do (only home network addresses and `localhost`, tested).
+24. **The home signer is named after the computer** ("Photo Box home signer, <computer name>"), so a person can tell 2 Boxes apart in their phone's certificate list. It lasts 10 years; the Box's own certificate lasts 397 days and renews itself 30 days before it ends or when the home address changes.
 20. **Where the code lives.** Its own folder and git repository, separate from any other suite, running as its own program with its own sign-in. Committed locally, not pushed anywhere.
 21. **Measured hardware figures** replace the brief's starting figures where they differ: Photo Box needs far less memory than the brief assumed (134 MB at the most), so the family row now says 8 GB is enough, 16 GB comfortable.
 

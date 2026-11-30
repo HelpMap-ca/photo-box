@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """Measure a Box on this machine, for docs/hardware-spec.md.
 
     python tools/measure.py --photos 100 [--keep]

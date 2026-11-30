@@ -1,5 +1,5 @@
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """The web server: the descriptor, the /pb/1/ calls and the screens.
 
 Standard library only. Every response carries a strict content security policy.
@@ -10,9 +10,12 @@ a look-alike name (DNS rebinding).
 
 from __future__ import annotations
 
+import html
 import ipaddress
 import json
 import re
+import socket
+import ssl
 import sys
 import threading
 import time
@@ -79,6 +82,7 @@ class Request:
         self.query = query
         self.headers = handler.headers
         self.ip = handler.client_address[0]
+        self.secure = getattr(handler.server, "tls", None) is not None
         self.session = None
         self.account = None
         self.token = None
@@ -137,37 +141,134 @@ class Router:
 
 
 class BoxHolder:
-    """Holds the Box once it is set up. Before that, only setup works."""
+    """Holds the Box once it is set up. Before that, only setup works.
 
-    def __init__(self, root: Path, apps, bind: str, port: int):
+    home, when set, describes the home network side: the HTTPS address phones
+    use, the plain phone setup page, and the home signer (see core/tls.py).
+    """
+
+    def __init__(self, root: Path, apps, bind: str, port: int, home=None):
         self.root = Path(root)
         self.apps = apps
         self.bind = bind
         self.port = port
+        self.home = home  # {"address", "port", "setup_port", "tls": HomeTLS}
         self.lock = threading.Lock()
         self.box: Box | None = None
         if Box.is_set_up(self.root):
             self.box = Box(self.root, apps)
             self.box.start_background()
+            self.attach_home()
+
+    def attach_home(self) -> None:
+        if self.box is not None:
+            self.box.home = self.home_info()
+
+    def home_info(self) -> dict | None:
+        if not self.home:
+            return None
+        h = self.home
+        info = h["tls"].describe()
+        return {
+            "url": f"https://{_url_host(h['address'])}:{h['port']}",
+            "setup_url": f"http://{_url_host(h['address'])}:{h['setup_port']}/",
+            "code": info["code"],
+            "fingerprint": info["fingerprint"],
+            "certificate_expires": info["certificate_expires"],
+        }
+
+
+def _url_host(address: str) -> str:
+    return f"[{address}]" if ":" in address else address
 
 
 class PhotoBoxServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = False
 
-    def __init__(self, holder: BoxHolder, quiet: bool = False):
+    def __init__(self, holder: BoxHolder, quiet: bool = False, address: tuple | None = None, tls=None):
+        """address defaults to (holder.bind, holder.port). tls is an ssl.SSLContext
+        for the home network side; each connection's handshake happens in its own
+        thread, so a slow phone never holds up anyone else."""
         self.holder = holder
         self.quiet = quiet
+        self.tls = tls
         self.router = Router()
         from . import routes
 
         routes.register(self.router, holder)
-        super().__init__((holder.bind, holder.port), Handler)
+        address = address or (holder.bind, holder.port)
+        if ":" in address[0]:
+            self.address_family = socket.AF_INET6
+        super().__init__(address, Handler)
 
     def handle_error(self, request, client_address):
         exc = sys.exc_info()[1]
-        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, TimeoutError)):
-            return  # a browser closed a connection it no longer needed
+        if isinstance(exc, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, TimeoutError, ssl.SSLError, OSError)):
+            return  # a browser closed a connection, or a device does not trust the home signer yet
+        super().handle_error(request, client_address)
+
+
+class SetupHandler(BaseHTTPRequestHandler):
+    """The plain phone setup page: the page, and the home signer to install.
+    Nothing else. No calls, no sign-in, no photos."""
+
+    server_version = "PhotoBox"
+    sys_version = ""
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def do_GET(self):
+        server = self.server
+        holder: BoxHolder = server.holder
+        path = urlsplit(self.path).path
+        tls = holder.home["tls"]
+        if not _host_allowed(self.headers.get("Host", ""), holder):
+            return self._send(421, "text/plain; charset=utf-8", b"This Box does not answer to that name.")
+        if path == "/home-signer.crt":
+            return self._send(200, "application/x-x509-ca-cert", tls.signer_der(), {"Content-Disposition": 'attachment; filename="photo-box-home-signer.crt"'})
+        if path == "/home-signer.pem":
+            return self._send(200, "application/x-pem-file", tls.signer_pem(), {"Content-Disposition": 'attachment; filename="photo-box-home-signer.pem"'})
+        if path in ("/", "/index.html"):
+            info = holder.home_info()
+            name = holder.box.config["name"] if holder.box else "Photo Box"
+            page = (WEB_DIR / "phone-setup.html").read_text(encoding="utf-8")
+            for key, value in (("BOX_NAME", name), ("CODE", info["code"]), ("FINGERPRINT", info["fingerprint"]), ("BOX_URL", info["url"])):
+                page = page.replace("{{" + key + "}}", html.escape(value))
+            return self._send(200, "text/html; charset=utf-8", page.encode("utf-8"))
+        if path == "/style.css":
+            return self._send(200, "text/css; charset=utf-8", (WEB_DIR / "style.css").read_bytes())
+        if path == "/icon.svg":
+            return self._send(200, "image/svg+xml", (WEB_DIR / "icon.svg").read_bytes())
+        return self._send(404, "text/plain; charset=utf-8", b"There is nothing here. This address only sets up phones.")
+
+    def _send(self, status: int, ctype: str, body: bytes, extra=None):
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cache-Control", "no-store")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(body)
+
+
+class PhoneSetupServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, holder: BoxHolder, address: tuple):
+        self.holder = holder
+        if ":" in address[0]:
+            self.address_family = socket.AF_INET6
+        super().__init__(address, SetupHandler)
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (ConnectionResetError, ConnectionAbortedError, BrokenPipeError, TimeoutError)):
+            return
         super().handle_error(request, client_address)
 
 
@@ -198,6 +299,24 @@ class Handler(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):  # quiet: our own log line below
         pass
+
+    def setup(self):
+        tls = getattr(self.server, "tls", None)
+        if tls is not None:
+            self.request.settimeout(30)
+            self.request = tls.wrap_socket(self.request, server_side=True)
+            self.request.settimeout(None)
+        super().setup()
+
+    def finish(self):
+        try:
+            super().finish()
+        finally:
+            if getattr(self.server, "tls", None) is not None:
+                try:
+                    self.request.close()  # the server only closes the plain socket it handed us
+                except OSError:
+                    pass
 
     def do_GET(self):
         self._handle("GET")
@@ -400,8 +519,8 @@ def session_cookie(token: str, secure: bool = False) -> str:
     return "; ".join(parts)
 
 
-def clear_cookie() -> str:
-    return f"{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0"
+def clear_cookie(secure: bool = False) -> str:
+    return f"{COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" + ("; Secure" if secure else "")
 
 
 def check_id(value: str, prefix: str) -> str:

@@ -1,5 +1,5 @@
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """Test helpers: a real Box server on a free port, and a small HTTP client."""
 
 from __future__ import annotations
@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from photobox.apps import default_apps  # noqa: E402
-from photobox.core.server import BoxHolder, PhotoBoxServer  # noqa: E402
+from photobox.core.server import BoxHolder, PhoneSetupServer, PhotoBoxServer  # noqa: E402
+from photobox.core.tls import HomeTLS  # noqa: E402
 
 SAMPLES = Path(os.environ.get("PHOTOBOX_SAMPLES") or ROOT.parent / "PhotoBox-testdata" / "samples")
 
@@ -38,26 +39,47 @@ def temp_root(prefix: str = "pb-test-") -> Path:
 class Running:
     """A Box server in a background thread."""
 
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, home: bool = False):
         self.root = Path(root)
+        self.home = home
         self.start()
 
     def start(self):
-        self.holder = BoxHolder(self.root, default_apps(), "127.0.0.1", 0)
+        home = None
+        if self.home:
+            # 127.0.0.1 stands in for a home network address: the signer allows 127.0.0.0/8 too.
+            self.tls = HomeTLS(self.root / "keys", "test computer", ["127.0.0.1"])
+            home = {"address": "127.0.0.1", "port": 0, "setup_port": 0, "tls": self.tls}
+        self.holder = BoxHolder(self.root, default_apps(), "127.0.0.1", 0, home)
         self.server = PhotoBoxServer(self.holder, quiet=True)
         self.port = self.server.server_address[1]
         self.holder.port = self.port
-        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
-        self.thread.start()
+        self.servers = [self.server]
+        if home:
+            self.tls_server = PhotoBoxServer(self.holder, quiet=True, address=("127.0.0.1", 0), tls=self.tls.context())
+            self.setup_server = PhoneSetupServer(self.holder, ("127.0.0.1", 0))
+            self.tls_port = home["port"] = self.tls_server.server_address[1]
+            self.setup_port = home["setup_port"] = self.setup_server.server_address[1]
+            self.holder.attach_home()
+            self.servers += [self.tls_server, self.setup_server]
+        for srv in self.servers:
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
 
     def stop(self):
-        self.server.shutdown()
-        self.server.server_close()
+        for srv in self.servers:
+            srv.shutdown()
+            srv.server_close()
         if self.holder.box:
             self.holder.box.close()
 
     def client(self) -> "Client":
         return Client(self.port)
+
+    def tls_client(self) -> "Client":
+        import ssl
+
+        ctx = ssl.create_default_context(cadata=self.tls.signer_pem().decode())
+        return Client(self.tls_port, tls=ctx)
 
 
 class Reply:
@@ -75,13 +97,18 @@ class Reply:
 
 
 class Client:
-    def __init__(self, port: int):
+    def __init__(self, port: int, tls=None):
         self.port = port
+        self.tls = tls
         self.cookie = None
         self.csrf = None
+        self.last_cookie_header = None
 
     def call(self, method, path, body=None, *, raw: bytes | None = None, headers=None, csrf=True, marker=True) -> Reply:
-        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
+        if self.tls is not None:
+            conn = http.client.HTTPSConnection("127.0.0.1", self.port, timeout=60, context=self.tls)
+        else:
+            conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=60)
         h = {"Host": f"127.0.0.1:{self.port}"}
         data = None
         if raw is not None:
@@ -104,6 +131,7 @@ class Client:
         hdrs = {k.lower(): v for k, v in res.getheaders()}
         for k, v in res.getheaders():
             if k.lower() == "set-cookie" and v.startswith("pb_session="):
+                self.last_cookie_header = v
                 value = v.split(";", 1)[0].split("=", 1)[1]
                 self.cookie = value or None
         conn.close()

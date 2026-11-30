@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="no-referrer">
+<title>Set up this device for {{BOX_NAME}}</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top"><div class="top-in"><span class="brand"><img src="/icon.svg" alt=""><span>{{BOX_NAME}}</span></span></div></header>
+<main>
+<div class="centre">
+<div class="card next">
+  <h1>Set up this device, once</h1>
+  <p class="lead mt8">So this phone or computer can reach {{BOX_NAME}} safely on your home network, it needs the Box's certificate. You do this once per device. It takes about 2 minutes.</p>
+</div>
+
+<div class="card">
+  <h2>1. Download the certificate</h2>
+  <p><a class="btn primary" href="/home-signer.crt">Download the certificate</a></p>
+  <p class="soft small">The file is called photo-box-home-signer.crt. It can only vouch for addresses on home networks, never for any website on the internet.</p>
+</div>
+
+<div class="card">
+  <h2>2. Install it</h2>
+  <details open>
+    <summary>Android phone (Pixel and most others)</summary>
+    <ol class="lines">
+      <li>Open Settings, then Security and privacy, then More security settings, then Encryption and credentials.</li>
+      <li>Tap Install a certificate, then CA certificate, then Install anyway.</li>
+      <li>Choose photo-box-home-signer.crt from your Downloads.</li>
+    </ol>
+  </details>
+  <details>
+    <summary>iPhone or iPad</summary>
+    <ol class="lines">
+      <li>Download the certificate in Safari. Tap Allow when asked about a configuration profile.</li>
+      <li>Open Settings. Tap Profile Downloaded near the top, then Install, and enter your phone's passcode.</li>
+      <li>Then open Settings, General, About, Certificate Trust Settings, and turn on the switch for Photo Box home signer.</li>
+    </ol>
+  </details>
+  <details>
+    <summary>Windows computer</summary>
+    <ol class="lines">
+      <li>Open the downloaded file and choose Install Certificate.</li>
+      <li>Choose Local Machine, then Place all certificates in the following store, then Browse, then Trusted Root Certification Authorities.</li>
+      <li>Finish. If you use Firefox, also import it in Firefox: Settings, Privacy and Security, View Certificates, Authorities, Import.</li>
+    </ol>
+  </details>
+  <details>
+    <summary>Mac</summary>
+    <ol class="lines">
+      <li>Open the downloaded file. Keychain Access opens. Add it to the System keychain.</li>
+      <li>Double-click Photo Box home signer, open Trust, and set When using this certificate to Always Trust.</li>
+    </ol>
+  </details>
+</div>
+
+<div class="card">
+  <h2>3. Check the code</h2>
+  <p>The host's screen shows a code under Phones and other computers. It must be exactly this:</p>
+  <p class="code-big">{{CODE}}</p>
+  <p class="soft small">This page and the certificate reach you without encryption, which is why you compare the code. If it is different, delete the certificate from your device and tell the host. The full fingerprint: {{FINGERPRINT}}</p>
+</div>
+
+<div class="card">
+  <h2>4. Open the Box</h2>
+  <p>Now open the invitation link you were sent, or the Box itself:</p>
+  <p><a class="btn" href="{{BOX_URL}}/">{{BOX_URL}}</a></p>
+  <p class="soft small">If your browser still warns that the connection is not private, the certificate is not installed yet. Go back to step 2.</p>
+</div>
+</div>
+</main>
+</body>
+</html>

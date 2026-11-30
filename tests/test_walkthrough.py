@@ -1,5 +1,5 @@
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """The full path from the brief, over HTTP against a real server.
 
 Set up a Box, invite 2 holders and 1 child, accept terms, allot space, upload

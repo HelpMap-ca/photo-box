@@ -1,5 +1,5 @@
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """The core calls, in 6 groups: session, terms, archive, take-out, health, host.
 Applications add their own calls under /pb/1/<application id>/."""
 
@@ -58,11 +58,13 @@ def register(router, holder) -> None:
             out["csrf"] = req.session["csrf"]
             out["guarding"] = [box.public_person(a) for a in box.accounts() if a.get("guardian") == req.account["id"]]
             out["is_cohost"] = bool(box.cohost() and box.cohost()["id"] == req.account["id"])
+            out["home"] = holder.home_info()
+        out["secure"] = req.secure
         return out
 
     def setup(req, box):
-        if not _is_local(req.ip):
-            raise Forbidden("Set up a Box on the computer that will hold it.")
+        if req.secure or not _is_local(req.ip):
+            raise Forbidden("Set up a Box on the computer that will hold it, at http://localhost.")
         data = req.json()
         with holder.lock:
             if holder.box is not None:
@@ -82,10 +84,11 @@ def register(router, holder) -> None:
             )
             new.start_background()
             holder.box = new
+            holder.attach_home()
         host = new.host_account()
         token, csrf = new._new_session(host["id"])
         reply = json_reply({"account": new.public_person(host), "csrf": csrf, "box": {"name": new.config["name"], "id": new.key.box_id}})
-        reply.cookies.append(session_cookie(token))
+        reply.cookies.append(session_cookie(token, req.secure))
         return reply
 
     def signin(req, box):
@@ -95,14 +98,14 @@ def register(router, holder) -> None:
             box.sign_out(req.token)
         found = box.session_for(token)
         reply = json_reply({"account": box.public_person(acct), "csrf": found[0]["csrf"]})
-        reply.cookies.append(session_cookie(token))
+        reply.cookies.append(session_cookie(token, req.secure))
         return reply
 
     def signout(req, box):
         if box is not None:
             box.sign_out(req.token)
         reply = json_reply({"ok": True})
-        reply.cookies.append(clear_cookie())
+        reply.cookies.append(clear_cookie(req.secure))
         return reply
 
     def invite_summary(req, box):
@@ -119,10 +122,17 @@ def register(router, holder) -> None:
         acct = box.join(data.get("token"), data.get("name"), data.get("passphrase"), req.ip, data.get("guardian_passphrase"))
         token, csrf = box._new_session(acct["id"])
         reply = json_reply({"account": box.public_person(acct), "csrf": csrf})
-        reply.cookies.append(session_cookie(token))
+        reply.cookies.append(session_cookie(token, req.secure))
         return reply
 
+    def source(req, box):
+        from .source import source_zip
+
+        path, name = source_zip()
+        return file_reply(path, "application/zip", attachment=name, cache="no-cache")
+
     r("GET", r"/\.well-known/photobox\.json", descriptor, "none")
+    r("GET", r"/pb/1/source", source, "none")
     r("GET", r"/pb/1/session", session_get, "none")
     r("POST", r"/pb/1/setup", setup, "none")
     r("POST", r"/pb/1/session/signin", signin, "none")

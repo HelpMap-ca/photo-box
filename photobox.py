@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # Photo Box
-# Licence: not chosen yet. See docs/DECISIONS.md.
+# Copyright (C) 2026 Mike Seiler. SPDX-License-Identifier: AGPL-3.0-or-later (see LICENSE).
 """Start a Photo Box, or look after one.
 
-    python photobox.py serve   [--root FOLDER] [--port 8791] [--bind 127.0.0.1]
+    python photobox.py serve   [--root FOLDER] [--port 8791] [--home]
     python photobox.py check   [--root FOLDER]     read every file and the log now
     python photobox.py rebuild [--root FOLDER]     build the index again from the folders
 """
@@ -37,34 +37,79 @@ def _port_free(bind: str, port: int) -> bool:
             return False
 
 
+def home_address() -> str | None:
+    """This computer's address on the home network (the one its default route uses).
+    A UDP connect sends nothing; it only asks the system which address it would use."""
+    from photobox.core.tls import is_home_address
+
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))
+            ip = s.getsockname()[0]
+    except OSError:
+        return None
+    return ip if is_home_address(ip) and not ip.startswith("127.") else None
+
+
 def serve(args) -> int:
-    from photobox.core.server import BoxHolder, PhotoBoxServer
+    import threading
+
+    from photobox.core.server import BoxHolder, PhoneSetupServer, PhotoBoxServer
+    from photobox.core.tls import HomeTLS, is_home_address
 
     root = Path(args.root).resolve()
-    if not _port_free(args.bind, args.port):
-        print(f"Port {args.port} is already in use on {args.bind}. Close the other program or choose another port with --port.")
-        return 2
-    holder = BoxHolder(root, default_apps(), args.bind, args.port)
-    server = PhotoBoxServer(holder, quiet=args.quiet)
-    shown = "localhost" if args.bind in ("127.0.0.1", "::1") else args.bind
+    local = "127.0.0.1"
+    address = None
+    if args.home:
+        address = home_address()
+        if not address:
+            print("Could not find this computer's home network address. Start it with --bind and the address instead.")
+            return 2
+    elif args.bind not in ("127.0.0.1", "localhost", "::1"):
+        address = args.bind
+        if not is_home_address(address):
+            print(f"{address} is not a home network address. A Box answers only on this computer or the home network.")
+            return 2
+    wanted = [(local, args.port)] + ([(address, args.port), (address, args.setup_port)] if address else [])
+    for host, port in wanted:
+        if not _port_free(host, port):
+            print(f"Port {port} is already in use on {host}. Close the other program or choose another port with --port or --setup-port.")
+            return 2
+    home = None
+    if address:
+        tls = HomeTLS(root / "keys", socket.gethostname(), [address])
+        home = {"address": address, "port": args.port, "setup_port": args.setup_port, "tls": tls}
+    holder = BoxHolder(root, default_apps(), local, args.port, home)
+    servers = [PhotoBoxServer(holder, quiet=args.quiet)]
+    if home:
+        servers.append(PhotoBoxServer(holder, quiet=args.quiet, address=(address, args.port), tls=home["tls"].context()))
+        servers.append(PhoneSetupServer(holder, (address, args.setup_port)))
     print(f"Photo Box {VERSION}")
     print(f"Storage folder: {root}")
     if holder.box is None:
         print("This folder has no Box yet. Open the address below on this computer to set one up.")
     else:
         print(f"Box: {holder.box.config['name']} ({holder.box.key.box_id})")
-    print(f"Open: http://{shown}:{args.port}/")
-    if args.bind in ("127.0.0.1", "::1"):
-        print("Only this computer can reach the Box. To let phones on the home network in, start it with --bind and this computer's home network address.")
+    print(f"On this computer: http://localhost:{args.port}/")
+    if home:
+        info = holder.home_info()
+        print("On the home network, encrypted:")
+        print(f"  1. Set up each phone or computer once at {info['setup_url']}")
+        print(f"     It must show this code: {info['code']}")
+        print(f"  2. Then open {info['url']}/")
+        print("Windows may ask whether Python may use networks. Allow private networks only.")
     else:
-        print("Warning: on the home network, passphrases travel without encryption in this version.")
+        print("Only this computer can reach the Box. To let phones on the home network in, start it with --home.")
     print("Press Ctrl+C to stop.")
+    for extra in servers[1:]:
+        threading.Thread(target=extra.serve_forever, daemon=True).start()
     try:
-        server.serve_forever()
+        servers[0].serve_forever()
     except KeyboardInterrupt:
         print("Stopping.")
     finally:
-        server.server_close()
+        for srv in servers:
+            srv.server_close()
         if holder.box:
             holder.box.close()
     return 0
@@ -111,6 +156,8 @@ def main(argv=None) -> int:
         if name == "serve":
             p.add_argument("--port", type=int, default=8791)
             p.add_argument("--bind", default="127.0.0.1", help="127.0.0.1 for this computer only, or this computer's home network address")
+            p.add_argument("--home", action="store_true", help="also answer on the home network, encrypted, with the Box's own certificate")
+            p.add_argument("--setup-port", type=int, default=8790, help="the plain page where phones set themselves up (with --home)")
             p.add_argument("--quiet", action="store_true")
     args = parser.parse_args(argv)
     if args.command is None:
