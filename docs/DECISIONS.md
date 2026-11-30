@@ -6,13 +6,14 @@ Every choice made in this build that the owner has not ruled on, and every quest
 
 ### Still open
 
-1. **Where to publish the code.** The owner said yes to publishing. Which GitHub account or organization, and under what repository name, is not decided. Nothing is pushed until it is.
-2. **The Downloadable signing key** (map.ca ADR 0073) is still a placeholder. The public release (phase 5) needs it.
+1. **The Downloadable signing key** (map.ca ADR 0073) is still a placeholder. The public release (phase 5) needs it.
+2. **Phase 2 (sealed accounts)** starts after the owner has walked the phone setup page on a real phone.
 
 ### Decided by the owner, second round (2026-11-30)
 
 - **HTTPS at home: option A**, "proceed with your recommendations". The Box makes its own certificates, limited by name constraints to home network addresses and `localhost`. Built in 0.2.0; see `https-at-home.md`. Options B (naming service) and C (tunnel) stay possible later as conveniences, not as requirements. The steps on a real phone have not been walked yet.
-- **Licence: published as free software, AGPL-3.0-or-later.** This follows the owner's standing ruling for his projects: one copyleft, share-alike licence across everything, free to use and build from. Every Box serves its own source at `/pb/1/source` (AGPL section 13).
+- **Published** as a public repository: https://github.com/HelpMap-ca/photo-box (2026-11-30).
+- **Licence: free software, AGPL-3.0-or-later.** This follows the owner's standing ruling for his projects: one copyleft, share-alike licence across everything, free to use and build from. Every Box serves its own source at `/pb/1/source` (AGPL section 13).
 - **The name: a descriptive phrase is fine.** "Photo Box" is used as a plain description of what it is, written as 2 words, never as a brand or trademark. No trademark check is planned.
 - **The choices listed below** were accepted as recommended.
 
