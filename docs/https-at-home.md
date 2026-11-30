@@ -4,7 +4,7 @@
 
 ## The problem
 
-A browser lets a page use its encryption functions (Web Crypto) only on a secure address: an address starting with `https://`, or the machine itself as `localhost`. Sealed accounts (phase 2) seal each photo on the holder's phone with those functions. So a phone that reaches the Box at a plain home network address, such as `http://192.168.1.75:8791`, could not seal anything.
+A browser lets a page use its encryption functions (Web Crypto) only on a secure address: an address starting with `https://`, or the machine itself as `localhost`. Sealed accounts (phase 2) seal each photo on the holder's phone with those functions. So a phone that reaches the Box at a plain home network address, such as `http://192.168.1.20:8791`, could not seal anything.
 
 There is a second reason. On plain `http://`, passphrases and photos cross the home network unprotected. Anyone else on that Wi-Fi with the right tools could read them. A free public download cannot ship that way.
 

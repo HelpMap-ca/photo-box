@@ -59,7 +59,7 @@ def verifier(tls: HomeTLS, subject):
 class SignerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = temp_root()
-        self.tls = HomeTLS(self.tmp / "keys", "test computer", ["192.168.1.75"])
+        self.tls = HomeTLS(self.tmp / "keys", "test computer", ["192.168.1.20"])
 
     def tearDown(self):
         wipe(self.tmp)
@@ -77,7 +77,7 @@ class SignerTests(unittest.TestCase):
 
     def test_box_certificate_verifies_for_its_address(self):
         leaf = self.tls.server_cert
-        verifier(self.tls, v.IPAddress(ipaddress.ip_address("192.168.1.75"))).verify(leaf, [])
+        verifier(self.tls, v.IPAddress(ipaddress.ip_address("192.168.1.20"))).verify(leaf, [])
         verifier(self.tls, v.DNSName("localhost")).verify(leaf, [])
         self.assertLessEqual((leaf.not_valid_after_utc - leaf.not_valid_before_utc).days, 398, "Apple refuses longer certificates")
 
@@ -91,7 +91,7 @@ class SignerTests(unittest.TestCase):
 
     def test_new_address_new_certificate_same_signer(self):
         before = fingerprint(self.tls.signer_cert)
-        again = HomeTLS(self.tmp / "keys", "test computer", ["192.168.1.75"])
+        again = HomeTLS(self.tmp / "keys", "test computer", ["192.168.1.20"])
         self.assertFalse(again.renewed, "nothing changes on a normal restart")
         moved = HomeTLS(self.tmp / "keys", "test computer", ["192.168.1.80"])
         self.assertTrue(moved.renewed)
