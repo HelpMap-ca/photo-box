@@ -34,7 +34,7 @@ python photobox.py rebuild --root FOLDER    rebuild the index from the folders
 ## Tests
 
 ```
-python -m unittest discover -s tests -t .     45 tests, about 12 seconds
+python -m unittest discover -s tests -t .     46 tests, about 13 seconds
 python tests/run_browser_walk.py              the screens in a phone-sized browser (Edge or Chrome, and Node), with screenshots into docs/screens
 python tools/measure.py --photos 100          measure this machine for docs/hardware-spec.md
 ```
