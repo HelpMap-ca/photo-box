@@ -32,6 +32,7 @@ from .util import is_id
 WEB_DIR = Path(__file__).resolve().parents[2] / "web"
 JSON_MAX = 64 * 1024
 PIECE_MAX = 8 * 1024 * 1024 + 1024
+DRAIN_MAX = 16 * 1024 * 1024
 COOKIE = "pb_session"
 
 CSP = (
@@ -358,11 +359,25 @@ class Handler(BaseHTTPRequestHandler):
                 holder.box.log_error(f"{method} {path} failed")
             reply = json_reply({"error": "Something went wrong on the Box. The host can find the details in log/box.log."}, 500)
         if not req.body_read and req.method in ("POST", "PUT", "DELETE"):
+            # The request was answered without reading its body (refused early).
+            # Read the body anyway before replying: closing a connection with
+            # unread data makes the system reset it, and the browser can then
+            # lose the reply. Past 16 MB, give up and close instead.
             try:
                 n = int(self.headers.get("Content-Length") or 0)
             except ValueError:
                 n = 0
-            if n:
+            if 0 < n <= DRAIN_MAX:
+                try:
+                    remaining = n
+                    while remaining > 0:
+                        chunk = self.rfile.read(min(1 << 16, remaining))
+                        if not chunk:
+                            break
+                        remaining -= len(chunk)
+                except OSError:
+                    self.close_connection = True
+            elif n:
                 self.close_connection = True
         status = reply.status
         self._send(reply, method == "HEAD")

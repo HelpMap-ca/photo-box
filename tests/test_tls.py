@@ -159,6 +159,16 @@ class HomeNetworkTests(unittest.TestCase):
         self.assertEqual(r.status, 403, r)
         self.assertIn("localhost", r.json["error"])
 
+    def test_refusals_arrive_whole(self):
+        # A refusal sent before the request body is read must still reach the
+        # browser complete (the Box reads and discards the body first).
+        padding = "x" * 300_000
+        for _ in range(20):
+            c = self.run_.tls_client()
+            r = c.post("/pb/1/setup", {"box_name": "x", "padding": padding})
+            self.assertEqual(r.status, 403)
+            self.assertIn("localhost", r.json["error"])
+
     def setup_get(self, path, host=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.run_.setup_port, timeout=10)
         conn.request("GET", path, headers={"Host": host or f"127.0.0.1:{self.run_.setup_port}"})
